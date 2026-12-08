@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>放鬆時刻門市雷達</title>
-<meta name="claude:search" content="聯名活動門市查詢工具：首頁列出活動，可搜尋、依開賣時間篩選並追蹤有興趣的活動；目前收錄 7-ELEVEN 吉伊卡哇「Me Time 放鬆時刻」系列的參與門市。可用關鍵字、縣市與行政區篩選，依所在行政區排出最近門市，在磁磚風格的門市分布圖上點選地區，並把門市加入口袋名單或標記有貨、售完。類似活動門市地圖與找店清單。">
+<meta name="claude:search" content="聯名活動門市查詢工具：首頁列出活動，可搜尋、依開賣時間篩選並追蹤有興趣的活動；目前收錄 7-ELEVEN 吉伊卡哇「Me Time 放鬆時刻」系列的參與門市。可用關鍵字、縣市與行政區篩選，定位或在地圖上點選位置排出最近門市，在可縮放的街道地圖上看每間門市的位置，並把門市加入口袋名單或標記有貨、售完。類似活動門市地圖與找店清單。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
 <style>
 /* VOICE: 可愛但俐落，像一張整理好的找店小卡，資訊直接
    IDEA: 浴室磁磚牆（Me Time 放鬆時刻）上的門市便條
@@ -77,6 +78,12 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .bub.on{background:var(--pinkd)}
 .bub .nm{position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:500;color:var(--ink);background:var(--card);padding:1px 5px;border-radius:5px;display:none}
 .fig.zin .bub .nm{display:block}
+.dot{width:14px;height:14px;margin:2px;border-radius:50%;background:#e2557a;border:2px solid #fff;box-shadow:0 1px 3px #0006}
+.dot.fav{box-shadow:0 0 0 3px #ffd34d,0 1px 3px #0006}.dot.in{background:#2f8a5b}.dot.out{background:#9a9a9a}
+.clu{border-radius:50%;background:rgba(226,85,122,.9);color:#fff;display:grid;place-items:center;font:700 13px/1 "Noto Sans TC",sans-serif;border:3px solid rgba(255,255,255,.85);box-shadow:0 2px 6px #0005}
+.marker-cluster{background:none!important}.marker-cluster div{background:none}
+.fig.picking #map{cursor:crosshair;outline:3px solid #2f80c9;outline-offset:-3px}
+#msg a{color:var(--blue)}
 #maphint{position:absolute;left:10px;right:10px;bottom:10px;margin:0;z-index:500;background:var(--card);border-radius:10px;padding:6px 10px;font-size:13px;color:var(--mute)}
 #gpanel{margin-top:10px;background:var(--card);border-radius:14px;padding:10px}
 #gpanel .gh{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:14px}
@@ -168,6 +175,7 @@ footer{background:var(--pink);color:#3a1f27;font-size:14px}
  </form>
  <div class="row2">
   <button class="chip loc" id="geo" type="button">定位找最近</button>
+  <button class="chip loc" id="pick" type="button">在地圖上點我的位置</button>
   <button class="chip" id="favOnly" type="button" aria-pressed="false">只看口袋名單 <span id="favN">0</span></button>
   <button class="chip" id="hideOut" type="button" aria-pressed="false">隱藏我標記售完的</button>
   <button class="chip" id="reset" type="button">清除篩選</button>
@@ -181,8 +189,8 @@ footer{background:var(--pink);color:#3a1f27;font-size:14px}
    <button class="chip more" id="more" type="button" hidden>再顯示 40 間</button>
   </div>
   <div class="mapbox">
-   <div class="fig" id="fig"><div id="map" role="region" aria-label="參與門市地圖，可縮放與拖曳"></div><p id="maphint" hidden>這個檢視器擋住了底圖，泡泡仍可縮放、點選。</p></div>
-   <div class="legend"><span><i style="background:var(--pinkd)"></i>符合篩選（數字＝門市數）</span><span><i style="background:var(--grout)"></i>其他地區</span><span><i style="background:var(--blue)"></i>我的位置</span><span>雙指或滾輪縮放，點泡泡篩選該區</span></div>
+   <div class="fig" id="fig"><div id="map" role="region" aria-label="參與門市地圖，可縮放與拖曳"></div><p id="maphint" hidden>Claude 預覽視窗會擋住街道底圖。完整地圖與定位請開 <a href="https://hh021011.github.io/chiikawa-store/" target="_blank" rel="noopener">公開網站版</a>。</p></div>
+   <div class="legend"><span><i style="background:#e2557a"></i>門市（圈內數字＝附近門市數，放大會散開）</span><span><i style="background:#e2557a;box-shadow:0 0 0 2px #ffd34d"></i>口袋名單</span><span><i style="background:#2f8a5b"></i>有貨</span><span><i style="background:#9a9a9a"></i>售完</span><span><i style="background:#2f80c9"></i>我的位置</span><span>雙指或滾輪縮放，點門市看資訊</span></div>
    <div id="gpanel" hidden><div class="gh"><strong id="gname"></strong><button class="chip" id="gclose" type="button">關閉</button></div><iframe id="gframe" title="Google 地圖門市位置" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
   </div>
  </div>
@@ -203,6 +211,7 @@ footer{background:var(--pink);color:#3a1f27;font-size:14px}
 </div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
 <script>
 {
 /* 新增活動：在 EVENTS 加一筆（id 只用英數與連字號），並把門市 JSON 放在 data 指定的路徑。 */
@@ -275,8 +284,8 @@ async function load(e){
  const r=await fetch(e.data);if(!r.ok)throw new Error(r.status);const total=+r.headers.get('Content-Length')||0;const rd=r.body.getReader();let got=0,chunks=[];
  for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;$('#load i').style.width=(total?got/total*100:Math.min(95,got/5e3))+'%';$('#cnt').textContent=`載入中… ${(got/1024).toFixed(0)} KB`}
  const j=JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
- const dd=j.d,ss=j.s.map(a=>({no:a[0],name:a[1],cty:a[2],dst:a[3],addr:a[4],tel:a[5]}));
- ss.forEach(s=>{s.full=s.cty+s.dst+s.addr;s.k=norm(s.no+s.name+'門市'+s.full+s.tel.replace(/-/g,'')+s.tel);s.g=dd[s.cty+s.dst]});
+ const dd=j.d,ss=j.s.map(a=>({no:a[0],name:a[1],cty:a[2],dst:a[3],addr:a[4],tel:a[5],p:a[6]!=null?[a[6],a[7]]:null,op:a[8]||''}));
+ ss.forEach(s=>{s.full=s.cty+s.dst+s.addr;s.k=norm(s.no+s.name+'門市'+s.full+s.tel.replace(/-/g,'')+s.tel);if(!s.p){s.p=dd[s.cty+s.dst]||null;s.approx=true}s.g=s.p});
  cache[e.id]={S:ss,D:dd};if(EV===e){S=ss;D=dd;afterLoad()}
 }
 
@@ -302,7 +311,7 @@ function card(s){
  const k=key(s),m=marks[k],f=!!favs[k];
  const q=encodeURIComponent(`7-ELEVEN ${s.name}門市 ${s.full}`);
  const when=m?new Date(m.t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
- return `<article class="st" data-no="${esc(s.no)}"><h3>${esc(s.name)}門市 <span class="no">#${esc(s.no)}</span>${st.sort==='near'&&origin&&s.km<1e9?`<span class="dist">約 ${s.km<1?'1 km 內':s.km<10?s.km.toFixed(1)+' km':Math.round(s.km)+' km'}</span>`:''}</h3>
+ return `<article class="st" data-no="${esc(s.no)}"><h3>${esc(s.name)}門市 <span class="no">#${esc(s.no)}</span>${st.sort==='near'&&origin&&s.km<1e9?`<span class="dist">約 ${s.km<1?Math.max(50,Math.round(s.km*20)*50)+' m':s.km<10?s.km.toFixed(1)+' km':Math.round(s.km)+' km'}</span>`:''}</h3>
  <p class="ad">${esc(s.full)}</p><a class="tel" href="tel:${esc(s.tel.replace(/[^\d]/g,''))}">☎ ${esc(s.tel)}</a>
  <div class="acts"><button class="fav" data-a="fav" aria-pressed="${f}" type="button">${f?'已在口袋名單':'加入口袋名單'}</button>
  <button data-a="see" type="button">地圖看店</button>
@@ -318,7 +327,8 @@ function drawList(){
 
 /* 地圖：Leaflet，可雙指縮放、滑鼠滾輪縮放、拖曳；篩選範圍縮小時自動拉近 */
 const TW=[[21.85,119.95],[25.35,122.05]];
-let LM=null,layer=null,tilesOK=false,lastFit='';
+let LM=null,layer=null,clus=null,tilesOK=false,lastFit='',pickMode=false;
+const SITE='https://hh021011.github.io/chiikawa-store/';
 const embedOK=(()=>{try{return window.top===window}catch(e){return false}})();
 function initMap(){
  if(LM||!window.L)return;
@@ -326,38 +336,40 @@ function initMap(){
  LM.fitBounds(TW);
  const tl=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者'}).addTo(LM);
  tl.on('tileload',()=>{if(!tilesOK){tilesOK=true;$('#fig').classList.add('tiles');$('#maphint').hidden=true}});
- setTimeout(()=>{if(!tilesOK)$('#maphint').hidden=false},5000);
+ if(!embedOK)$('#maphint').hidden=false;else setTimeout(()=>{if(!tilesOK)$('#maphint').hidden=false},6000);
  layer=L.layerGroup().addTo(LM);
- const zc=()=>$('#fig').classList.toggle('zin',LM.getZoom()>=10);LM.on('zoomend',zc);zc();
+ clus=L.markerClusterGroup?L.markerClusterGroup({chunkedLoading:true,showCoverageOnHover:false,maxClusterRadius:48,spiderfyOnMaxZoom:true,disableClusteringAtZoom:16,
+  iconCreateFunction:c=>{const n=c.getChildCount(),sz=n<10?30:n<100?38:n<1000?46:54;return L.divIcon({className:'',iconSize:[sz,sz],html:`<div class="clu" style="width:${sz}px;height:${sz}px">${n}</div>`})}}):L.layerGroup();
+ clus.addTo(LM);
+ LM.on('click',e=>{if(!pickMode)return;pickMode=false;$('#fig').classList.remove('picking');setOrigin([e.latlng.lat,e.latlng.lng],'地圖上選的位置')});
 }
-function pickDistrict(c,d){st.cty=c;fillDst();st.dst=d;syncControls();update()}
+const ICON={};
+function iconFor(s){const m=marks[key(s)]?.s,f=!!favs[key(s)],k=(m||'n')+(f?'f':'');
+ return ICON[k]||(ICON[k]=L.divIcon({className:'',iconSize:[18,18],html:`<div class="dot ${m||''}${f?' fav':''}"></div>`}))}
+function popupHtml(s){const q=encodeURIComponent(`7-ELEVEN ${s.name}門市 ${s.full}`);
+ return `<b>${esc(s.name)}門市</b> <small>#${esc(s.no)}</small><br>${esc(s.full)}<br>☎ ${esc(s.tel)}${s.op?`・營業 ${esc(s.op)}`:''}${s.approx?'<br><small>（位置為行政區中心，僅供參考）</small>':''}<br><a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Google 地圖導航</a>`}
+function markerFor(s){if(!s.m){s.m=L.marker(s.p,{icon:iconFor(s),keyboard:false,title:s.name+'門市'}).bindPopup(()=>popupHtml(s),{offset:[0,-4]})}return s.m}
 function drawMap(base,fit=true){
  initMap();if(!LM||!S.length)return;
- const all={},hit={},pts=[];
- S.forEach(s=>{const id=s.cty+s.dst;all[id]=(all[id]||0)+1});
- base.forEach(s=>{if((!st.cty||s.cty===st.cty)&&(!st.dst||s.dst===st.dst)){const id=s.cty+s.dst;hit[id]=(hit[id]||0)+1}});
+ clus.clearLayers();clus.addLayers?clus.addLayers(list.filter(s=>s.p).map(markerFor)):list.forEach(s=>s.p&&markerFor(s).addTo(clus));
  layer.clearLayers();
- Object.keys(all).filter(id=>D[id]).forEach(id=>{
-  const n=hit[id]||0,sz=Math.round(14+Math.sqrt(all[id])*3),s=S.find(x=>x.cty+x.dst===id);if(n)pts.push(D[id]);
-  L.marker(D[id],{zIndexOffset:n?1000:0,keyboard:false,icon:L.divIcon({className:'',iconSize:[sz,sz],html:`<div class="bub${n?' on':''}" style="width:${sz}px;height:${sz}px">${n?n:''}<span class="nm">${esc(s.dst)}</span></div>`})})
-   .bindTooltip(`${esc(id)}：${n} / ${all[id]} 間`,{direction:'top',offset:[0,-sz/2]}).on('click',()=>pickDistrict(s.cty,s.dst)).addTo(layer);
- });
- if(origin)L.circleMarker(origin.p,{radius:8,color:'#fff',weight:3,fillColor:getComputedStyle(document.body).getPropertyValue('--blue')||'#4f9cc9',fillOpacity:1,interactive:false}).addTo(layer);
+ if(origin)L.circleMarker(origin.p,{radius:9,color:'#fff',weight:3,fillColor:'#2f80c9',fillOpacity:1,interactive:false}).addTo(layer);
  if(!fit)return;
  if(!$('#map').clientWidth){lastFit='';return}
- const k=[EV.id,st.cty,st.dst,st.q,st.favOnly,st.hideOut,st.sort,origin&&origin.label].join('|');
+ const k=[EV.id,st.cty,st.dst,st.q,st.favOnly,st.hideOut,st.sort,origin&&origin.p].join('|');
  if(k===lastFit)return;lastFit=k;
  const filtered=st.cty||st.dst||st.q.trim()||st.favOnly;
- if(st.sort==='near'&&origin){const b=L.latLngBounds([origin.p]);list.slice(0,15).forEach(s=>s.g&&b.extend(s.g));LM.flyToBounds(b,{padding:[40,40],maxZoom:13,duration:.6})}
- else if(filtered&&pts.length)LM.flyToBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:13,duration:.6});
+ if(st.sort==='near'&&origin){const b=L.latLngBounds([origin.p]);list.slice(0,10).forEach(s=>s.p&&b.extend(s.p));LM.flyToBounds(b,{padding:[40,40],maxZoom:16,duration:.6})}
+ else if(filtered&&list.length)LM.flyToBounds(L.latLngBounds(list.filter(s=>s.p).map(s=>s.p)),{padding:[30,30],maxZoom:16,duration:.6});
  else LM.flyToBounds(TW,{duration:.6});
 }
 function focusStore(s){
  if(matchMedia('(max-width:900px)').matches)setView('map',false);
- initMap();if(!LM||!s.g)return;
- LM.invalidateSize();LM.flyTo(s.g,14,{duration:.6});
+ initMap();if(!LM||!s.p)return;
+ LM.invalidateSize();const m=markerFor(s);
+ if(!clus.hasLayer(m))clus.addLayer(m);
+ if(clus.zoomToShowLayer)clus.zoomToShowLayer(m,()=>{LM.setView(s.p,Math.max(LM.getZoom(),16));m.openPopup()});else{LM.setView(s.p,16);m.openPopup()}
  const q=encodeURIComponent(`7-ELEVEN ${s.name}門市 ${s.full}`);
- L.popup({offset:[0,-6]}).setLatLng(s.g).setContent(`<b>${esc(s.name)}門市</b><br>${esc(s.full)}<br><a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">在 Google 地圖開啟</a>`).openOn(LM);
  if(embedOK){$('#gpanel').hidden=false;$('#gname').textContent=`${s.name}門市・${s.full}`;$('#gframe').src=`https://maps.google.com/maps?q=${q}&hl=zh-TW&z=17&output=embed`}
  $('.mapbox').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
@@ -384,11 +396,23 @@ let qt;$('#q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{
 $('#cty').addEventListener('change',e=>{st.cty=e.target.value;st.dst='';fillDst();update()});
 $('#dst').addEventListener('change',e=>{st.dst=e.target.value;update()});
 $('#sort').addEventListener('change',e=>{st.sort=e.target.value;if(st.sort==='near'&&!origin){if(setOriginFromArea()){st.cty='';st.dst='';syncControls();$('#msg').textContent='已用所選地區當作你的位置。'}else{$('#msg').textContent='先按「定位找最近」，或選一個縣市／行政區當作你的位置。'}}update()});
+function setOrigin(p,label){origin={p,label,cty:''};st.sort='near';st.cty='';st.dst='';syncControls();$('#msg').textContent=`已從「${label}」排出最近門市。`;update()}
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function geoHelp(code){
+ if(code===1)return isIOS?'定位權限被拒絕。請到 iPhone「設定 → 隱私權與安全性 → 定位服務」開啟，並把「Safari 網站」設為「使用 App 期間」，再到 Safari 網址列左側「ᴀA → 網站設定 → 位置」選「允許」。':'定位權限被拒絕。請點網址列左側的鎖頭或設定圖示，把「位置」改成「允許」後重試；Windows 也需在「設定 → 隱私權與安全性 → 位置」開啟定位。';
+ if(code===3)return '定位逾時，可能訊號不佳。請再試一次，或改用「在地圖上點我的位置」。';
+ return '這台裝置目前無法取得位置（定位服務可能關閉）。可改用「在地圖上點我的位置」。';
+}
 $('#geo').addEventListener('click',()=>{
- const fallback=why=>{if(setOriginFromArea()){st.sort='near';$('#msg').textContent=`${why}，改用「${origin.label}」排序最近門市。`;st.cty='';st.dst='';syncControls();update()}else $('#msg').textContent=`${why}。請先選擇你所在的縣市與行政區，再按一次「定位找最近」。`};
- if(!navigator.geolocation)return fallback('此瀏覽器無法定位');
- $('#msg').textContent='定位中…';
- try{navigator.geolocation.getCurrentPosition(p=>{origin={p:[p.coords.latitude,p.coords.longitude],label:'目前位置',cty:''};st.sort='near';st.cty='';st.dst='';syncControls();$('#msg').textContent='已依你的目前位置排序。';update()},()=>fallback('無法取得定位'),{timeout:8000})}catch(e){fallback('無法取得定位')}
+ if(!embedOK){$('#msg').innerHTML=`Claude 的預覽視窗不允許網頁定位。請改開 <a href="${SITE}" target="_blank" rel="noopener">公開網站版</a>，或按「在地圖上點我的位置」。`;return}
+ if(!window.isSecureContext||!navigator.geolocation){$('#msg').textContent='此瀏覽器無法定位，請改用「在地圖上點我的位置」。';return}
+ $('#msg').textContent='定位中…（第一次使用時，瀏覽器會詢問是否允許位置）';
+ navigator.geolocation.getCurrentPosition(p=>setOrigin([p.coords.latitude,p.coords.longitude],'目前位置'),err=>{$('#msg').textContent=geoHelp(err.code)},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+});
+$('#pick').addEventListener('click',()=>{
+ if(matchMedia('(max-width:900px)').matches)setView('map',false);
+ initMap();if(!LM)return;LM.invalidateSize();pickMode=true;$('#fig').classList.add('picking');
+ $('#msg').textContent='請在地圖上點一下你的位置（可先縮放到你附近）。';$('.mapbox').scrollIntoView({behavior:'smooth',block:'nearest'});
 });
 $('#favOnly').addEventListener('click',()=>{st.favOnly=!st.favOnly;syncControls();update()});
 $('#hideOut').addEventListener('click',()=>{st.hideOut=!st.hideOut;syncControls();update()});
@@ -402,6 +426,7 @@ $('#list').addEventListener('click',async e=>{
  if(a==='fav'){favs[k]?delete favs[k]:favs[k]=Date.now();store.set('mt-favs',favs)}
  else if(a==='copy'){try{await navigator.clipboard.writeText(`7-ELEVEN ${s.name}門市 ${s.full} ${s.tel}`);b.textContent='已複製'}catch(err){b.textContent='無法複製，請長按地址'}return}
  else{marks[k]?.s===a?delete marks[k]:marks[k]={s:a,t:Date.now()};store.set('mt-marks',marks)}
+ if(s.m)s.m.setIcon(iconFor(s));
  const el=b.closest('.st');el.outerHTML=card(s);$('#favN').textContent=Object.keys(favs).filter(x=>x.startsWith(EV.id+':')).length;
 });
 function setView(v,refit=true){$('#fd').dataset.v=v;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v==='map'&&LM){LM.invalidateSize();if(refit){lastFit='';drawMap(filterBase())}}}
