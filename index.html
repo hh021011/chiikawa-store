@@ -207,6 +207,7 @@ footer{background:var(--pink);color:#3a1f27;font-size:14px}
 
 <footer class="band"><div class="wrap">
  <p style="margin:0 0 6px" id="srcLine">資料來源：<span id="src"></span></p>
+ <p style="margin:0 0 6px" id="geoNote">門市地圖位置取自 7-ELEVEN 官方門市查詢，並逐筆以店號＋地址與參與門市清單核對；無法核對的門市以行政區中心標示並註明「位置僅供參考」。</p>
  <p style="margin:0">民間整理，非官方網站。活動內容、門市與庫存以 7-ELEVEN 及廠商官方公告、門市現場為準。</p>
 </div></footer>
 
@@ -366,9 +367,10 @@ function drawMap(base,fit=true){
 function focusStore(s){
  if(matchMedia('(max-width:900px)').matches)setView('map',false);
  initMap();if(!LM||!s.p)return;
- LM.invalidateSize();const m=markerFor(s);
+ LM.invalidateSize();LM.stop();const m=markerFor(s);
  if(!clus.hasLayer(m))clus.addLayer(m);
- if(clus.zoomToShowLayer)clus.zoomToShowLayer(m,()=>{LM.setView(s.p,Math.max(LM.getZoom(),16));m.openPopup()});else{LM.setView(s.p,16);m.openPopup()}
+ const open=()=>{LM.stop();LM.setView(s.p,Math.max(LM.getZoom(),16),{animate:false});setTimeout(()=>m.openPopup(),50)};
+ if(clus.zoomToShowLayer&&clus.getVisibleParent&&clus.getVisibleParent(m)!==m)clus.zoomToShowLayer(m,open);else open();
  const q=encodeURIComponent(`7-ELEVEN ${s.name}門市 ${s.full}`);
  if(embedOK){$('#gpanel').hidden=false;$('#gname').textContent=`${s.name}門市・${s.full}`;$('#gframe').src=`https://maps.google.com/maps?q=${q}&hl=zh-TW&z=17&output=embed`}
  $('.mapbox').scrollIntoView({behavior:'smooth',block:'nearest'});
@@ -436,7 +438,7 @@ const mapRO=new ResizeObserver(()=>{if(LM)LM.invalidateSize()});mapRO.observe($(
 function route(id=location.hash.slice(1)){
  const e=EVENTS.find(x=>x.id===id);
  if(e&&EV===e&&!$('#evView').hidden)return;
- $('#home').hidden=!!e;$('#evView').hidden=!e;$('#srcLine').hidden=!e;
+ $('#home').hidden=!!e;$('#evView').hidden=!e;$('#srcLine').hidden=!e;$('#geoNote').hidden=!e;
  if(e){if(EV!==e)openEvent(e);else{pills();if(S.length)update()}}
  else{EV=null;pills();renderHome();document.title='門市雷達｜聯名活動找門市'}
  window.scrollTo(0,0);
