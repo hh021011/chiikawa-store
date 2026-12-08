@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>放鬆時刻門市雷達</title>
+<meta name="claude:search" content="聯名活動門市查詢工具：首頁列出活動，可搜尋、依開賣時間篩選並追蹤有興趣的活動；目前收錄 7-ELEVEN 吉伊卡哇「Me Time 放鬆時刻」系列的參與門市。可用關鍵字、縣市與行政區篩選，依所在行政區排出最近門市，在磁磚風格的門市分布圖上點選地區，並把門市加入口袋名單或標記有貨、售完。類似活動門市地圖與找店清單。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: 可愛但俐落，像一張整理好的找店小卡，資訊直接
+   IDEA: 浴室磁磚牆（Me Time 放鬆時刻）上的門市便條
+   PICTURE: 用各行政區門市數堆出的台灣泡泡分布圖，鋪在磁磚格上，可點選篩選
+   COLOUR and TYPE: 草莓牛奶粉為主、磁磚藍為輔、奶油黃點綴；Huninn 圓體標題 + Noto Sans TC 內文
+   LAYOUT: 粉色頁首 → 活動小卡 → 找店（左清單右地圖）→ 各縣市長條 → 提醒與來源 */
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf5,#1d1719);--ink:light-dark(#3a2a2e,#f6ece8);--mute:light-dark(#7d6a6e,#b9a7aa);
+--pink:light-dark(#f3a3b8,#c86d86);--pinkd:light-dark(#d9607f,#f3a3b8);--blue:light-dark(#4f9cc9,#7cc0e6);
+--tile:light-dark(#e6f2f8,#20303a);--grout:light-dark(#cfe3ee,#2c414e);--cream:light-dark(#ffe7a3,#6b5a26);
+--card:light-dark(#ffffff,#271f22);--line:light-dark(#efdfe2,#3e3135);--ok:light-dark(#2f8a5b,#6fd29c);--no:light-dark(#b8443f,#ff8f86)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.logo{font-family:Huninn,"Noto Sans TC",sans-serif;font-weight:400;margin:0}
+a{color:var(--pinkd)}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--pink);color:#3a1f27;padding:12px max(5vw,16px)}
+header .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.logo{font-size:22px}.logo b{font-weight:400;background:#fff;border-radius:8px;padding:0 8px;margin-inline-end:4px}
+.evs{display:flex;gap:8px;overflow-x:auto;margin-inline-start:auto}
+.evs a{flex:none;display:inline-flex;align-items:center;border:2px solid #3a1f27;background:#fff;color:#3a1f27;border-radius:999px;padding:0 14px;font-size:15px;min-height:40px;text-decoration:none;white-space:nowrap}
+.evs a[aria-current=page]{background:#3a1f27;color:#fff}
+.hero{background:var(--pink);background-image:linear-gradient(var(--grout) 2px,transparent 2px),linear-gradient(90deg,var(--grout) 2px,transparent 2px);background-color:var(--tile);background-size:44px 44px;padding-top:28px}
+.ev{background:var(--card);border-radius:22px;padding:clamp(18px,3vw,32px);box-shadow:0 10px 0 var(--grout);display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}
+.ev h1{font-size:clamp(28px,4.4vw,46px);line-height:1.1;text-wrap:balance}
+.badge{display:inline-block;background:var(--cream);color:var(--ink);border-radius:999px;padding:2px 12px;font-size:14px;margin-bottom:10px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0 0;padding:0;list-style:none}
+.facts li{background:var(--tile);border-radius:14px;padding:10px 14px;overflow-wrap:anywhere}.facts small{display:block;color:var(--mute);font-size:13px}.facts strong{font-size:18px;line-height:1.35;display:block}.facts strong span{white-space:nowrap}
+.figs{display:flex;gap:10px;align-items:flex-end;justify-content:center}
+.figs figure{margin:0;text-align:center;font-size:14px;color:var(--mute)}
+.note{font-size:14px;color:var(--mute);margin:12px 0 0}
+.tools{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+input,select,button{font:inherit;font-size:16px}
+.tools input,.tools select{width:100%;min-height:46px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 12px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row2{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.chip{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;min-height:44px;cursor:pointer}
+.chip[aria-pressed=true]{border-color:var(--pinkd);background:var(--pinkd);color:#fff}
+.chip.loc{border-color:var(--blue);color:var(--blue)}
+#msg{font-size:14px;color:var(--mute)}
+.finder{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;margin-top:18px;align-items:start}
+.listhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.listhead h2{font-size:24px}
+.list{display:grid;gap:10px}
+.st{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 16px}
+.st.sel{border-color:var(--blue)}
+.st h3{font-size:19px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;overflow-wrap:anywhere}
+.st .ad{overflow-wrap:anywhere}
+.st h3 .no{font:13px "Noto Sans TC";color:var(--mute)}
+.st .ad{margin:4px 0 0}.st .tel{color:var(--mute);font-size:15px}
+.dist{font-size:13px;background:var(--tile);border-radius:999px;padding:0 8px;margin-inline-start:auto;white-space:nowrap}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.acts a,.acts button{display:inline-flex;align-items:center;min-height:40px;border-radius:10px;border:2px solid var(--line);background:transparent;color:var(--ink);padding:0 12px;font-size:14px;text-decoration:none;cursor:pointer}
+.acts .fav[aria-pressed=true]{background:var(--pinkd);border-color:var(--pinkd);color:#fff}
+.acts .in[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.acts .out[aria-pressed=true]{background:var(--no);border-color:var(--no);color:#fff}
+.mk{font-size:13px;color:var(--mute);margin-top:6px}
+.more{width:100%;margin-top:10px}
+.empty{background:var(--card);border:2px dashed var(--line);border-radius:16px;padding:24px;text-align:center;color:var(--mute)}
+.mapbox{position:sticky;top:12px;background:var(--tile);border-radius:22px;padding:10px;background-image:linear-gradient(var(--grout) 1px,transparent 1px),linear-gradient(90deg,var(--grout) 1px,transparent 1px);background-size:28px 28px}
+.fig{position:relative;height:min(72vh,600px);min-height:380px}
+#map{position:absolute;inset:0;border-radius:14px;overflow:hidden;background:transparent;font:inherit}
+.fig.tiles #map{box-shadow:inset 0 0 0 2px var(--grout)}
+.leaflet-container a{color:var(--pinkd)}
+.bub{border-radius:50%;background:var(--grout);border:2px solid var(--card);display:grid;place-items:center;color:#fff;font:700 12px/1 "Noto Sans TC",sans-serif;box-shadow:0 1px 4px #0004;position:relative;cursor:pointer}
+.bub.on{background:var(--pinkd)}
+.bub .nm{position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:500;color:var(--ink);background:var(--card);padding:1px 5px;border-radius:5px;display:none}
+.fig.zin .bub .nm{display:block}
+#maphint{position:absolute;left:10px;right:10px;bottom:10px;margin:0;z-index:500;background:var(--card);border-radius:10px;padding:6px 10px;font-size:13px;color:var(--mute)}
+#gpanel{margin-top:10px;background:var(--card);border-radius:14px;padding:10px}
+#gpanel .gh{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:14px}
+#gpanel iframe{width:100%;height:280px;border:0;border-radius:10px;display:block}
+.legend{font-size:13px;color:var(--mute);display:flex;gap:14px;flex-wrap:wrap;padding:4px 8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-inline-end:4px}
+.tabs{display:none}
+.bars{display:grid;gap:6px;margin-top:14px}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.5em;gap:10px;align-items:center;background:none;border:0;color:var(--ink);padding:4px 0;cursor:pointer;text-align:start;min-height:32px}
+.bar span:nth-child(2){height:16px;border-radius:8px;background:var(--grout);overflow:hidden}.bar span:nth-child(2) i{display:block;height:100%;background:var(--pinkd);border-radius:8px}
+.bar span:last-child{text-align:end;font-variant-numeric:tabular-nums}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.cols h2{font-size:28px;margin-bottom:6px}
+.tips{padding-inline-start:1.2em}.tips li{margin:6px 0}
+footer{background:var(--pink);color:#3a1f27;font-size:14px}
+#load{height:6px;background:var(--grout);border-radius:3px;overflow:hidden;margin-top:12px}#load i{display:block;height:100%;width:0;background:var(--pinkd);transition:width .2s}
+.logo{color:inherit;text-decoration:none}
+.home h1{font-size:clamp(30px,5vw,46px);line-height:1.1}
+.hometools{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px;align-items:center}
+.hometools input{flex:1 1 260px;min-height:46px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 12px}
+.evcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:14px}
+.evc{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px 18px;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 0 var(--grout)}
+.evc.on{border-color:var(--pinkd)}
+.evc .top{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.evc h3{font-size:22px;line-height:1.25;overflow-wrap:anywhere}
+.evc .tags{display:flex;flex-wrap:wrap;gap:6px;font-size:13px;margin:0;padding:0;list-style:none}.evc .tags li{background:var(--tile);border-radius:999px;padding:2px 10px}
+.evc .row{display:flex;gap:8px;margin-top:auto;flex-wrap:wrap}
+.evc .go{flex:1;display:inline-flex;justify-content:center;align-items:center;min-height:44px;border-radius:12px;background:var(--pinkd);color:#fff;text-decoration:none;font-weight:700}
+.evc .follow{min-height:44px;border-radius:12px;border:2px solid var(--pinkd);background:transparent;color:var(--pinkd);padding:0 14px;cursor:pointer}
+.evc .follow[aria-pressed=true]{background:var(--cream);border-color:var(--cream);color:var(--ink)}
+.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;background:var(--cream);color:var(--ink)}.pill.end{background:var(--grout)}
+.back{display:inline-flex;align-items:center;min-height:40px;color:#3a1f27;font-weight:700;text-decoration:none;margin-bottom:10px;background:#fff;border-radius:999px;padding:0 14px}
+[hidden]{display:none!important}
+@media(max-width:900px){.finder{grid-template-columns:minmax(0,1fr)}.tabs{display:flex;gap:8px;margin-top:14px}.finder[data-v=list] .mapbox,.finder[data-v=map] .listcol{display:none}.mapbox{position:static}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.ev{grid-template-columns:minmax(0,1fr)}.figs{order:-1}.tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tools #q{grid-column:1/-1}.facts strong{font-size:16px}.facts li{padding:8px 12px}.ev{padding:16px;border-radius:18px}.logo{font-size:20px}.evcards{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="#top"><b>門市</b>雷達</a><nav class="evs" id="evs" aria-label="我追蹤的活動"></nav></div></header>
+
+<section class="band home" id="home" hidden><div class="wrap">
+ <h1>聯名活動找門市</h1>
+ <p class="note" style="margin-top:6px">挑一個你有興趣的活動查參與門市。按「追蹤」把活動釘在最上面，也會出現在頁首快捷列。</p>
+ <div class="hometools">
+  <input id="eq" type="search" placeholder="搜尋活動、品牌或角色" aria-label="搜尋活動" autocomplete="off">
+ </div>
+ <div class="row2" id="when" role="group" aria-label="活動時間">
+  <button class="chip" type="button" data-w="all" aria-pressed="true">全部</button>
+  <button class="chip" type="button" data-w="now">販售中</button>
+  <button class="chip" type="button" data-w="soon">即將開賣</button>
+  <button class="chip" type="button" data-w="week">本週開賣</button>
+  <button class="chip" type="button" data-w="month">本月開賣</button>
+  <button class="chip" type="button" data-w="fol">只看我追蹤的</button>
+ </div>
+ <div class="evcards" id="evcards"></div>
+</div></section>
+
+<div id="evView">
+<section class="band hero"><div class="wrap">
+<a class="back" href="#top">← 所有活動</a>
+<article class="ev">
+ <div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span class="badge" id="status" style="margin:0">活動資訊</span><button class="chip" id="evFollow" type="button" aria-pressed="false" style="min-height:36px;padding:2px 12px;font-size:14px">☆ 追蹤</button></div>
+  <h1 id="evTitle">吉伊卡哇「Me Time 放鬆時刻」系列</h1>
+  <ul class="facts" id="facts"></ul>
+  <p class="note" id="evNote"></p>
+ </div>
+ <div class="figs" aria-hidden="true">
+  <svg viewBox="0 0 300 190" width="100%" style="max-width:340px">
+   <defs><g id="wc"><rect x="-26" y="-74" width="52" height="40" rx="10" fill="#fff" stroke="#3a2a2e" stroke-width="3"/><path d="M-36 -30h72a6 6 0 0 1 0 12c-6 30-18 40-36 40s-30-10-36-40a6 6 0 0 1 0-12z" fill="#fff" stroke="#3a2a2e" stroke-width="3"/><rect x="-18" y="22" width="36" height="16" rx="4" fill="#fff" stroke="#3a2a2e" stroke-width="3"/><ellipse cy="44" rx="40" ry="6" fill="#3a2a2e" opacity=".15"/></g></defs>
+   <use href="#wc" x="58" y="120"/><use href="#wc" x="150" y="110"/><use href="#wc" x="242" y="120"/>
+   <circle cx="150" cy="58" r="13" fill="#f3a3b8"/><circle cx="58" cy="68" r="13" fill="#ffe7a3"/><circle cx="242" cy="68" r="13" fill="#9fd3ef"/>
+   <rect x="118" y="146" width="18" height="16" rx="3" fill="#fff" stroke="#3a2a2e" stroke-width="2"/>
+  </svg>
+ </div>
+</article>
+<div id="load" aria-label="載入門市資料"><i></i></div>
+</div></section>
+
+<section class="band" id="finder"><div class="wrap">
+ <h2 style="font-size:32px">找參與門市</h2>
+ <form class="tools" id="tools" onsubmit="return false">
+  <input id="q" type="search" placeholder="搜尋店名、地址、店號或電話" aria-label="搜尋門市" autocomplete="off">
+  <select id="cty" aria-label="縣市"><option value="">全部縣市</option></select>
+  <select id="dst" aria-label="行政區" disabled><option value="">全部行政區</option></select>
+  <select id="sort" aria-label="排序"><option value="area">依縣市排序</option><option value="near">離我最近</option><option value="name">依店名排序</option></select>
+ </form>
+ <div class="row2">
+  <button class="chip loc" id="geo" type="button">定位找最近</button>
+  <button class="chip" id="favOnly" type="button" aria-pressed="false">只看口袋名單 <span id="favN">0</span></button>
+  <button class="chip" id="hideOut" type="button" aria-pressed="false">隱藏我標記售完的</button>
+  <button class="chip" id="reset" type="button">清除篩選</button>
+  <span id="msg" role="status"></span>
+ </div>
+ <div class="tabs" role="tablist"><button class="chip" data-v="list" aria-pressed="true" type="button">清單</button><button class="chip" data-v="map" aria-pressed="false" type="button">分布圖</button></div>
+ <div class="finder" id="fd" data-v="list">
+  <div class="listcol">
+   <div class="listhead"><h2 id="cnt">載入中…</h2><span id="sub" class="note" style="margin:0"></span></div>
+   <div class="list" id="list"></div>
+   <button class="chip more" id="more" type="button" hidden>再顯示 40 間</button>
+  </div>
+  <div class="mapbox">
+   <div class="fig" id="fig"><div id="map" role="region" aria-label="參與門市地圖，可縮放與拖曳"></div><p id="maphint" hidden>這個檢視器擋住了底圖，泡泡仍可縮放、點選。</p></div>
+   <div class="legend"><span><i style="background:var(--pinkd)"></i>符合篩選（數字＝門市數）</span><span><i style="background:var(--grout)"></i>其他地區</span><span><i style="background:var(--blue)"></i>我的位置</span><span>雙指或滾輪縮放，點泡泡篩選該區</span></div>
+   <div id="gpanel" hidden><div class="gh"><strong id="gname"></strong><button class="chip" id="gclose" type="button">關閉</button></div><iframe id="gframe" title="Google 地圖門市位置" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" style="background:var(--tile)"><div class="wrap cols">
+ <div><h2>各縣市參與門市</h2><p class="note" style="margin:0">點一下長條直接篩選該縣市。</p><div class="bars" id="bars"></div></div>
+ <div><h2>出門前的小提醒</h2>
+  <ul class="tips" id="tips"></ul>
+  <p class="note">口袋名單與「有貨／售完」標記只存在你這台裝置的瀏覽器，不會分享給別人。距離以行政區中心估算，僅供排序參考。</p>
+ </div>
+</div></section>
+</div>
+
+<footer class="band"><div class="wrap">
+ <p style="margin:0 0 6px" id="srcLine">資料來源：<span id="src"></span></p>
+ <p style="margin:0">民間整理，非官方網站。活動內容、門市與庫存以 7-ELEVEN 及廠商官方公告、門市現場為準。</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+/* 新增活動：在 EVENTS 加一筆（id 只用英數與連字號），並把門市 JSON 放在 data 指定的路徑。 */
+const EVENTS=[{id:'chiikawa-me-time',short:'吉伊卡哇 放鬆時刻',title:'吉伊卡哇「Me Time 放鬆時刻」系列',chain:'7-ELEVEN',start:'2026-12-09',end:'',data:'data.json',
+ tags:['吉伊卡哇','場景公仔','可挑款'],
+ facts:[['開賣日','12/9（三）起'],['價格','單款 290 元・整套 870 元'],['款式','3 款可挑款・非盲盒'],['廠商','研達 YENDAR']],
+ note:'吉伊卡哇、小八貓、兔兔坐在馬桶上的場景公仔，PVC 材質，約 4.2 公分（不含耳朵及配件）。7-ELEVEN 限定門市販售，各店到貨時間依物流、天氣與交通而不同，數量以門市現場庫存為準。同日另有「滑道遊戲組」與「販賣機遊戲組」上市（價格未公布）。',
+ tips:['各門市到貨時間不同，出發前先打電話問店員是否已到貨。','非盲盒可直接挑款，想要整套的話可以一次確認三款是否都有。','也可留意研達官網預購（預計 12 月底出貨）與 momo 購物網（12/9 中午 12 點開賣）。','逛過的門市可以標記「有貨」或「售完」，之後打開「隱藏我標記售完的」就不會重複跑。'],
+ src:[['門市清單：主辦提供之參與門市 Excel（6,001 間）',''],['NOWnews 報導','https://www.nownews.com/news/6898436'],['少女星 SouNova 報導','https://sounova.com/anime/711-chiikawa-me-time']]}];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).toLowerCase().replace(/臺/g,'台').replace(/\s+/g,'');
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let EV=null,S=[],D={},origin=null,shown=40,list=[],cache={},when='all',eq='';
+let favs=store.get('mt-favs',{}),marks=store.get('mt-marks',{}),follows=store.get('mt-follow',{});
+const blank={q:'',cty:'',dst:'',sort:'area',favOnly:false,hideOut:false};
+const st={...blank};
+const key=s=>EV.id+':'+s.no;
+const day=s=>{if(!s)return null;const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
+function status(e){const t=today(),s=day(e.start),en=day(e.end),diff=Math.round((s-t)/864e5);
+ if(en&&en<t)return{k:'end',txt:'已結束'};if(diff>0)return{k:'soon',txt:`${diff} 天後開賣`};if(diff===0)return{k:'now',txt:'今天開賣'};return{k:'now',txt:'販售中'}}
+const md=s=>{const d=day(s);return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`};
+
+function pills(){
+ const f=EVENTS.filter(e=>follows[e.id]),show=f.length?f:EVENTS;
+ $('#evs').innerHTML=show.map(e=>`<a href="#${esc(e.id)}"${EV&&e.id===EV.id?' aria-current="page"':''}>${follows[e.id]?'★ ':''}${esc(e.short)}</a>`).join('');
+}
+function renderHome(){
+ const t=today(),wk=new Date(t);wk.setDate(t.getDate()-((t.getDay()+6)%7));const wkEnd=new Date(wk);wkEnd.setDate(wk.getDate()+7);
+ const q=norm(eq);
+ const L=EVENTS.filter(e=>{const s=day(e.start),k=status(e).k;
+  if(q&&!norm(e.title+e.chain+e.short+e.tags.join('')).includes(q))return false;
+  return when==='all'||(when==='now'&&k==='now')||(when==='soon'&&k==='soon')||(when==='week'&&s>=wk&&s<wkEnd)||(when==='month'&&s.getMonth()===t.getMonth()&&s.getFullYear()===t.getFullYear())||(when==='fol'&&follows[e.id])})
+  .sort((a,b)=>(!!follows[b.id]-!!follows[a.id])||(status(a).k==='end')-(status(b).k==='end')||day(b.start)-day(a.start));
+ $('#evcards').innerHTML=L.length?L.map(e=>{const s=status(e),f=!!follows[e.id];return `<article class="evc${f?' on':''}">
+  <div class="top"><span>${md(e.start)} 開始・${esc(e.chain)}</span><span class="pill${s.k==='end'?' end':''}">${esc(s.txt)}</span></div>
+  <h3>${esc(e.title)}</h3><ul class="tags">${e.tags.map(t=>`<li>#${esc(t)}</li>`).join('')}</ul>
+  <div class="row"><a class="go" href="#${esc(e.id)}">查參與門市</a><button class="follow" type="button" data-id="${esc(e.id)}" aria-pressed="${f}">${f?'★ 已追蹤':'☆ 追蹤'}</button></div></article>`}).join('')
+  :`<div class="empty">${when==='fol'?'你還沒有追蹤任何活動，按活動卡片上的「☆ 追蹤」就會出現在這裡。':'沒有符合的活動，換個關鍵字或時間試試。'}</div>`;
+ document.querySelectorAll('#when button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===when));
+}
+
+function renderEvent(){
+ pills();
+ $('#evTitle').textContent=EV.title;
+ $('#status').textContent=EV.chain+'・'+status(EV).txt;
+ const f=!!follows[EV.id];$('#evFollow').setAttribute('aria-pressed',f);$('#evFollow').textContent=f?'★ 已追蹤':'☆ 追蹤';
+ $('#facts').innerHTML=EV.facts.map(([a,b])=>`<li><small>${esc(a)}</small><strong>${b.split('・').map(x=>`<span>${esc(x)}</span>`).join('・')}</strong></li>`).join('')+`<li><small>參與門市</small><strong id="nStores">—</strong></li>`;
+ $('#evNote').textContent=EV.note;
+ $('#tips').innerHTML=EV.tips.map(t=>`<li>${esc(t)}</li>`).join('');
+ $('#src').innerHTML=EV.src.map(([a,u])=>u?`<a href="${esc(u)}">${esc(a)}</a>`:esc(a)).join('、');
+}
+
+async function openEvent(e){
+ EV=e;origin=null;$('#msg').textContent='';
+ Object.assign(st,blank,store.get('mt-filter:'+e.id,{}));if(st.sort==='near')st.sort='area';
+ renderEvent();document.title=e.short+'｜門市雷達';
+ if(cache[e.id]){({S,D}=cache[e.id]);afterLoad();return}
+ S=[];$('#load').hidden=false;$('#load i').style.width='0';$('#list').innerHTML='';layer&&layer.clearLayers();$('#bars').innerHTML='';$('#gpanel').hidden=true;
+ try{await load(e)}catch(err){$('#cnt').textContent='門市資料載入失敗';$('#list').innerHTML='<div class="empty">門市資料載入失敗，請重新整理頁面。</div>'}
+}
+function afterLoad(){
+ $('#load').hidden=true;$('#nStores').textContent=S.length.toLocaleString()+' 間';
+ const ctys=[...new Set(S.map(s=>s.cty))];
+ $('#cty').innerHTML='<option value="">全部縣市</option>'+ctys.map(c=>`<option>${esc(c)}</option>`).join('');
+ bars(ctys);syncControls();update();
+}
+async function load(e){
+ const r=await fetch(e.data);if(!r.ok)throw new Error(r.status);const total=+r.headers.get('Content-Length')||0;const rd=r.body.getReader();let got=0,chunks=[];
+ for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;$('#load i').style.width=(total?got/total*100:Math.min(95,got/5e3))+'%';$('#cnt').textContent=`載入中… ${(got/1024).toFixed(0)} KB`}
+ const j=JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+ const dd=j.d,ss=j.s.map(a=>({no:a[0],name:a[1],cty:a[2],dst:a[3],addr:a[4],tel:a[5]}));
+ ss.forEach(s=>{s.full=s.cty+s.dst+s.addr;s.k=norm(s.no+s.name+'門市'+s.full+s.tel.replace(/-/g,'')+s.tel);s.g=dd[s.cty+s.dst]});
+ cache[e.id]={S:ss,D:dd};if(EV===e){S=ss;D=dd;afterLoad()}
+}
+
+function km(a,b){const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+
+function filterBase(){
+ const toks=st.q.split(/[\s,，、]+/).map(norm).filter(Boolean);
+ return S.filter(s=>(!toks.length||toks.every(t=>s.k.includes(t)))&&(!st.favOnly||favs[key(s)])&&(!st.hideOut||marks[key(s)]?.s!=='out'));
+}
+function update(){
+ const base=filterBase();
+ list=base.filter(s=>(!st.cty||s.cty===st.cty)&&(!st.dst||s.dst===st.dst));
+ if(st.sort==='near'&&origin){list.forEach(s=>s.km=s.g?km(origin.p,s.g):1e9);list.sort((a,b)=>a.km-b.km||a.name.localeCompare(b.name,'zh-Hant'))}
+ else if(st.sort==='name')list.sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
+ shown=40;$('#cnt').textContent=list.length.toLocaleString()+' 間門市';
+ $('#sub').textContent=[st.cty,st.dst].filter(Boolean).join(' ')+(origin&&st.sort==='near'?`・從${origin.label}排序`:'');
+ $('#favN').textContent=Object.keys(favs).filter(k=>k.startsWith(EV.id+':')).length;
+ store.set('mt-filter:'+EV.id,{q:st.q,cty:st.cty,dst:st.dst,sort:st.sort,favOnly:st.favOnly,hideOut:st.hideOut});
+ drawList();drawMap(base);
+}
+
+function card(s){
+ const k=key(s),m=marks[k],f=!!favs[k];
+ const q=encodeURIComponent(`7-ELEVEN ${s.name}門市 ${s.full}`);
+ const when=m?new Date(m.t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+ return `<article class="st" data-no="${esc(s.no)}"><h3>${esc(s.name)}門市 <span class="no">#${esc(s.no)}</span>${st.sort==='near'&&origin&&s.km<1e9?`<span class="dist">約 ${s.km<1?'1 km 內':s.km<10?s.km.toFixed(1)+' km':Math.round(s.km)+' km'}</span>`:''}</h3>
+ <p class="ad">${esc(s.full)}</p><a class="tel" href="tel:${esc(s.tel.replace(/[^\d]/g,''))}">☎ ${esc(s.tel)}</a>
+ <div class="acts"><button class="fav" data-a="fav" aria-pressed="${f}" type="button">${f?'已在口袋名單':'加入口袋名單'}</button>
+ <button data-a="see" type="button">地圖看店</button>
+ <a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Google 地圖導航</a>
+ <button data-a="copy" type="button">複製地址</button>
+ <button class="in" data-a="in" aria-pressed="${m?.s==='in'}" type="button">有貨</button><button class="out" data-a="out" aria-pressed="${m?.s==='out'}" type="button">售完</button></div>
+ ${m?`<p class="mk">你在 ${esc(when)} 標記為「${m.s==='in'?'有貨':'售完'}」</p>`:''}</article>`;
+}
+function drawList(){
+ $('#list').innerHTML=list.length?list.slice(0,shown).map(card).join(''):`<div class="empty">找不到符合的門市。<br>試試換個關鍵字、清除行政區，或關掉「只看口袋名單」。</div>`;
+ const left=list.length-shown;$('#more').hidden=left<=0;$('#more').textContent=`再顯示 ${Math.min(40,left)} 間（還有 ${left} 間）`;
+}
+
+/* 地圖：Leaflet，可雙指縮放、滑鼠滾輪縮放、拖曳；篩選範圍縮小時自動拉近 */
+const TW=[[21.85,119.95],[25.35,122.05]];
+let LM=null,layer=null,tilesOK=false,lastFit='';
+const embedOK=(()=>{try{return window.top===window}catch(e){return false}})();
+function initMap(){
+ if(LM||!window.L)return;
+ LM=L.map('map',{zoomSnap:.5,minZoom:6,maxZoom:18,attributionControl:true});
+ LM.fitBounds(TW);
+ const tl=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者'}).addTo(LM);
+ tl.on('tileload',()=>{if(!tilesOK){tilesOK=true;$('#fig').classList.add('tiles');$('#maphint').hidden=true}});
+ setTimeout(()=>{if(!tilesOK)$('#maphint').hidden=false},5000);
+ layer=L.layerGroup().addTo(LM);
+ const zc=()=>$('#fig').classList.toggle('zin',LM.getZoom()>=10);LM.on('zoomend',zc);zc();
+}
+function pickDistrict(c,d){st.cty=c;fillDst();st.dst=d;syncControls();update()}
+function drawMap(base,fit=true){
+ initMap();if(!LM||!S.length)return;
+ const all={},hit={},pts=[];
+ S.forEach(s=>{const id=s.cty+s.dst;all[id]=(all[id]||0)+1});
+ base.forEach(s=>{if((!st.cty||s.cty===st.cty)&&(!st.dst||s.dst===st.dst)){const id=s.cty+s.dst;hit[id]=(hit[id]||0)+1}});
+ layer.clearLayers();
+ Object.keys(all).filter(id=>D[id]).forEach(id=>{
+  const n=hit[id]||0,sz=Math.round(14+Math.sqrt(all[id])*3),s=S.find(x=>x.cty+x.dst===id);if(n)pts.push(D[id]);
+  L.marker(D[id],{zIndexOffset:n?1000:0,keyboard:false,icon:L.divIcon({className:'',iconSize:[sz,sz],html:`<div class="bub${n?' on':''}" style="width:${sz}px;height:${sz}px">${n?n:''}<span class="nm">${esc(s.dst)}</span></div>`})})
+   .bindTooltip(`${esc(id)}：${n} / ${all[id]} 間`,{direction:'top',offset:[0,-sz/2]}).on('click',()=>pickDistrict(s.cty,s.dst)).addTo(layer);
+ });
+ if(origin)L.circleMarker(origin.p,{radius:8,color:'#fff',weight:3,fillColor:getComputedStyle(document.body).getPropertyValue('--blue')||'#4f9cc9',fillOpacity:1,interactive:false}).addTo(layer);
+ if(!fit)return;
+ if(!$('#map').clientWidth){lastFit='';return}
+ const k=[EV.id,st.cty,st.dst,st.q,st.favOnly,st.hideOut,st.sort,origin&&origin.label].join('|');
+ if(k===lastFit)return;lastFit=k;
+ const filtered=st.cty||st.dst||st.q.trim()||st.favOnly;
+ if(st.sort==='near'&&origin){const b=L.latLngBounds([origin.p]);list.slice(0,15).forEach(s=>s.g&&b.extend(s.g));LM.flyToBounds(b,{padding:[40,40],maxZoom:13,duration:.6})}
+ else if(filtered&&pts.length)LM.flyToBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:13,duration:.6});
+ else LM.flyToBounds(TW,{duration:.6});
+}
+function focusStore(s){
+ if(matchMedia('(max-width:900px)').matches)setView('map',false);
+ initMap();if(!LM||!s.g)return;
+ LM.invalidateSize();LM.flyTo(s.g,14,{duration:.6});
+ const q=encodeURIComponent(`7-ELEVEN ${s.name}門市 ${s.full}`);
+ L.popup({offset:[0,-6]}).setLatLng(s.g).setContent(`<b>${esc(s.name)}門市</b><br>${esc(s.full)}<br><a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">在 Google 地圖開啟</a>`).openOn(LM);
+ if(embedOK){$('#gpanel').hidden=false;$('#gname').textContent=`${s.name}門市・${s.full}`;$('#gframe').src=`https://maps.google.com/maps?q=${q}&hl=zh-TW&z=17&output=embed`}
+ $('.mapbox').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function bars(ctys){
+ const c={};S.forEach(s=>c[s.cty]=(c[s.cty]||0)+1);const mx=Math.max(...Object.values(c));
+ $('#bars').innerHTML=ctys.sort((a,b)=>c[b]-c[a]).map(n=>`<button class="bar" type="button" data-c="${esc(n)}"><span>${esc(n)}</span><span><i style="width:${(c[n]/mx*100).toFixed(1)}%"></i></span><span>${c[n].toLocaleString()}</span></button>`).join('');
+}
+function fillDst(){
+ const ds=[...new Set(S.filter(s=>s.cty===st.cty).map(s=>s.dst))];
+ $('#dst').innerHTML='<option value="">全部行政區</option>'+ds.map(d=>`<option>${esc(d)}</option>`).join('');$('#dst').disabled=!st.cty;
+}
+function syncControls(){
+ $('#q').value=st.q;$('#cty').value=st.cty;fillDst();$('#dst').value=st.dst;$('#sort').value=st.sort;
+ $('#favOnly').setAttribute('aria-pressed',st.favOnly);$('#hideOut').setAttribute('aria-pressed',st.hideOut);
+}
+function setOriginFromArea(){
+ if(!st.cty)return false;const ds=st.dst?[st.cty+st.dst]:Object.keys(D).filter(id=>id.startsWith(st.cty));
+ const pts=ds.map(id=>D[id]).filter(Boolean);if(!pts.length)return false;
+ origin={p:[pts.reduce((a,b)=>a+b[0],0)/pts.length,pts.reduce((a,b)=>a+b[1],0)/pts.length],label:(st.dst?st.cty+st.dst:st.cty)+'中心',cty:st.cty};return true;
+}
+
+let qt;$('#q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=e.target.value;update()},150)});
+$('#cty').addEventListener('change',e=>{st.cty=e.target.value;st.dst='';fillDst();update()});
+$('#dst').addEventListener('change',e=>{st.dst=e.target.value;update()});
+$('#sort').addEventListener('change',e=>{st.sort=e.target.value;if(st.sort==='near'&&!origin){if(setOriginFromArea()){st.cty='';st.dst='';syncControls();$('#msg').textContent='已用所選地區當作你的位置。'}else{$('#msg').textContent='先按「定位找最近」，或選一個縣市／行政區當作你的位置。'}}update()});
+$('#geo').addEventListener('click',()=>{
+ const fallback=why=>{if(setOriginFromArea()){st.sort='near';$('#msg').textContent=`${why}，改用「${origin.label}」排序最近門市。`;st.cty='';st.dst='';syncControls();update()}else $('#msg').textContent=`${why}。請先選擇你所在的縣市與行政區，再按一次「定位找最近」。`};
+ if(!navigator.geolocation)return fallback('此瀏覽器無法定位');
+ $('#msg').textContent='定位中…';
+ try{navigator.geolocation.getCurrentPosition(p=>{origin={p:[p.coords.latitude,p.coords.longitude],label:'目前位置',cty:''};st.sort='near';st.cty='';st.dst='';syncControls();$('#msg').textContent='已依你的目前位置排序。';update()},()=>fallback('無法取得定位'),{timeout:8000})}catch(e){fallback('無法取得定位')}
+});
+$('#favOnly').addEventListener('click',()=>{st.favOnly=!st.favOnly;syncControls();update()});
+$('#hideOut').addEventListener('click',()=>{st.hideOut=!st.hideOut;syncControls();update()});
+$('#reset').addEventListener('click',()=>{Object.assign(st,{q:'',cty:'',dst:'',sort:'area',favOnly:false,hideOut:false});origin=null;$('#msg').textContent='';syncControls();update()});
+$('#more').addEventListener('click',()=>{shown+=40;drawList()});
+$('#gclose').addEventListener('click',()=>{$('#gpanel').hidden=true;$('#gframe').src='about:blank'});
+$('#bars').addEventListener('click',e=>{const b=e.target.closest('.bar');if(!b)return;st.cty=b.dataset.c;st.dst='';syncControls();update();$('#finder').scrollIntoView({behavior:'smooth'})});
+$('#list').addEventListener('click',async e=>{
+ const b=e.target.closest('button[data-a]');if(!b)return;const no=b.closest('.st').dataset.no,s=S.find(x=>x.no===no),k=key(s),a=b.dataset.a;
+ if(a==='see'){document.querySelectorAll('.st.sel').forEach(x=>x.classList.remove('sel'));b.closest('.st').classList.add('sel');focusStore(s);return}
+ if(a==='fav'){favs[k]?delete favs[k]:favs[k]=Date.now();store.set('mt-favs',favs)}
+ else if(a==='copy'){try{await navigator.clipboard.writeText(`7-ELEVEN ${s.name}門市 ${s.full} ${s.tel}`);b.textContent='已複製'}catch(err){b.textContent='無法複製，請長按地址'}return}
+ else{marks[k]?.s===a?delete marks[k]:marks[k]={s:a,t:Date.now()};store.set('mt-marks',marks)}
+ const el=b.closest('.st');el.outerHTML=card(s);$('#favN').textContent=Object.keys(favs).filter(x=>x.startsWith(EV.id+':')).length;
+});
+function setView(v,refit=true){$('#fd').dataset.v=v;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v==='map'&&LM){LM.invalidateSize();if(refit){lastFit='';drawMap(filterBase())}}}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+const mapRO=new ResizeObserver(()=>{if(LM)LM.invalidateSize()});mapRO.observe($('#fig'));
+
+function route(id=location.hash.slice(1)){
+ const e=EVENTS.find(x=>x.id===id);
+ if(e&&EV===e&&!$('#evView').hidden)return;
+ $('#home').hidden=!!e;$('#evView').hidden=!e;$('#srcLine').hidden=!e;
+ if(e){if(EV!==e)openEvent(e);else{pills();if(S.length)update()}}
+ else{EV=null;pills();renderHome();document.title='門市雷達｜聯名活動找門市'}
+ window.scrollTo(0,0);
+}
+$('#eq').addEventListener('input',e=>{eq=e.target.value;renderHome()});
+$('#when').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;when=b.dataset.w;renderHome()});
+$('#evcards').addEventListener('click',e=>{const b=e.target.closest('.follow');if(!b)return;const id=b.dataset.id;follows[id]?delete follows[id]:follows[id]=Date.now();store.set('mt-follow',follows);renderHome();pills()});
+$('#evFollow').addEventListener('click',()=>{if(!EV)return;follows[EV.id]?delete follows[EV.id]:follows[EV.id]=Date.now();store.set('mt-follow',follows);const f=!!follows[EV.id];$('#evFollow').setAttribute('aria-pressed',f);$('#evFollow').textContent=f?'★ 已追蹤':'☆ 追蹤';pills()});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();const id=a.getAttribute('href').slice(1);try{if(location.hash.slice(1)!==id)location.hash=id}catch(err){}route(id)});
+addEventListener('hashchange',()=>route());
+route();
+}
+</script>
+</body>
+</html>
